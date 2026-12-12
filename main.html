@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Career AI Navigator - Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.js"></script>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="topbar">
+  <div class="top-left">
+    <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+    <div class="header-logo">
+      <div class="logo-icon"><i class="fa-solid fa-brain"></i></div>
+      <div>
+        <div class="logo-title">Career AI</div>
+        <div class="logo-sub">Intelligent Navigator</div>
+      </div>
+    </div>
+    <span id="pageTitle">Dashboard</span>
+  </div>
+  <div class="top-right">
+    <div class="search-wrap">
+      <i class="fa-solid fa-magnifying-glass si"></i>
+      <input type="text" placeholder="Search..." id="searchInput">
+    </div>
+    <button class="icon-btn" onclick="toggleTheme()"><i class="fa-solid fa-moon" id="themeIcon"></i></button>
+    <div class="notify-wrapper">
+      <button class="icon-btn" onclick="toggleNotify()">
+        <i class="fa-solid fa-bell"></i>
+        <span class="badge" id="notifyBadge" style="display:none">0</span>
+      </button>
+      <div class="notify-dropdown" id="notifyBox">
+        <div class="notify-header"><strong>Notifications</strong><button class="notify-clear" onclick="clearNotify()">Clear all</button></div>
+        <div id="notifyList"><div class="notify-empty">No notifications yet</div></div>
+      </div>
+    </div>
+    <div class="profile-menu">
+      <button class="profile-btn" onclick="toggleMenu()">
+        <div class="profile-avatar" id="avatarEl">?</div>
+        <span id="userNameEl">User</span>
+        <i class="fa-solid fa-chevron-down" style="font-size:11px;color:var(--text2)"></i>
+      </button>
+      <div class="dropdown" id="profileMenu">
+        <div class="dropdown-item" onclick="showSection('settings')"><i class="fa-solid fa-gear"></i> Settings</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item logout-item" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<nav class="sidebar" id="sidebar">
+  <div class="nav-section">
+    <div class="nav-label">Main</div>
+    <button class="nav-item active" onclick="showSection('dashboard')"><i class="fa-solid fa-gauge"></i> Dashboard</button>
+    <button class="nav-item" onclick="showSection('analyzer')"><i class="fa-solid fa-file-magnifying-glass"></i> Resume Analyzer</button>
+    <button class="nav-item" onclick="showSection('skillgap')"><i class="fa-solid fa-code-branch"></i> Skill Gap</button>
+    <button class="nav-item" onclick="showSection('analytics')"><i class="fa-solid fa-chart-line"></i> Analytics</button>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Community</div>
+    <button class="nav-item" onclick="showSection('blogs')"><i class="fa-solid fa-newspaper"></i> Blog</button>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Account</div>
+    <button class="nav-item" onclick="showSection('settings')"><i class="fa-solid fa-gear"></i> Settings</button>
+    <button class="nav-item logout-item" onclick="logout()" style="color:var(--red)"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main-content" id="mainContent">
+
+  <!-- DASHBOARD -->
+  <div class="section active" id="sec-dashboard">
+    <h2 style="margin-bottom:20px;font-size:22px;">Welcome, <span id="welcomeName">User</span> 👋</h2>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-file-lines"></i></div><div><div class="stat-val" id="statTotal">0</div><div class="stat-label">Total Analyses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-star"></i></div><div><div class="stat-val" id="statBest">0</div><div class="stat-label">Best Score</div></div></div>
+      <div class="stat-card"><div class="stat-icon yellow"><i class="fa-solid fa-chart-bar"></i></div><div><div class="stat-val" id="statAvg">0</div><div class="stat-label">Average Score</div></div></div>
+      <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-newspaper"></i></div><div><div class="stat-val" id="statBlogs">0</div><div class="stat-label">Blog Posts</div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-bolt"></i> Quick Actions</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-primary2" onclick="showSection('analyzer')"><i class="fa-solid fa-upload"></i> Analyze Resume</button>
+        <button class="btn btn-secondary" onclick="showSection('skillgap')"><i class="fa-solid fa-code-branch"></i> Check Skill Gap</button>
+        <button class="btn btn-secondary" onclick="showSection('blogs')"><i class="fa-solid fa-pen"></i> Write Blog</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Analyses</div>
+      <div id="recentList"><div style="color:var(--text2);font-size:14px">No analyses yet. Upload a resume to get started!</div></div>
+    </div>
+  </div>
+
+  <!-- RESUME ANALYZER -->
+  <div class="section" id="sec-analyzer">
+    <h2 style="margin-bottom:20px;font-size:22px;"><i class="fa-solid fa-file-magnifying-glass" style="color:var(--accent)"></i> Resume Analyzer</h2>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-upload"></i> Upload Resume</div>
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('resumeFile').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <p>Drop your resume here or <span>click to browse</span></p>
+        <p style="font-size:12px;margin-top:8px">PDF, DOCX, or TXT supported</p>
+      </div>
+      <input type="file" id="resumeFile" accept=".pdf,.docx,.txt" style="display:none" onchange="handleFile(this.files[0])">
+      <div id="fileInfo" style="display:none;padding:12px;background:var(--bg);border-radius:8px;margin-bottom:16px;font-size:13px;color:var(--text2)"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px">
+        <div>
+          <div class="settings-label">Target Role</div>
+          <input class="settings-input" type="text" id="targetRole" placeholder="e.g. Python Developer">
+        </div>
+        <div>
+          <div class="settings-label">Industry</div>
+          <input class="settings-input" type="text" id="targetIndustry" placeholder="e.g. FinTech">
+        </div>
+        <div>
+          <div class="settings-label">Experience</div>
+          <select class="settings-input" id="expLevel">
+            <option value="entry">Entry Level</option>
+            <option value="mid" selected>Mid Level</option>
+            <option value="senior">Senior Level</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary2" id="analyzeBtn" onclick="analyzeResume()" disabled>
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Analyze with AI
+      </button>
+    </div>
+
+    <div id="analysisResults" style="display:none">
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-bottom:20px" class="result-top-grid">
+        <div class="card" style="text-align:center">
+          <div class="card-title" style="justify-content:center"><i class="fa-solid fa-trophy"></i> Overall Score</div>
+          <div class="score-circle" id="scoreCircle">
+            <svg width="120" height="120" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--bg3)" stroke-width="10"/>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="url(#grad)" stroke-width="10" stroke-linecap="round" id="scoreArc" stroke-dasharray="314" stroke-dashoffset="314"/>
+              <defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#6366f1"/><stop offset="100%" style="stop-color:#8b5cf6"/></linearGradient></defs>
+            </svg>
+            <div class="score-text"><div class="score-num" id="scoreNum">0</div><div class="score-label">/ 100</div></div>
+          </div>
+          <div id="scoreSummary" style="font-size:13px;color:var(--text2);margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i class="fa-solid fa-chart-pie"></i> Score Breakdown</div>
+          <div class="breakdown-grid" id="breakdownGrid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><i class="fa-solid fa-triangle-exclamation"></i> Top Issues</div>
+        <div id="issuesList"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card">
+          <div class="card-title"><i class="fa-solid fa-code-branch"></i> Skill Gap</div>
+          <div style="margin-bottom:12px"><div style="font-size:13px;color:var(--text2);margin-bottom:6px">Skills You Have</div><div class="skill-tags" id="skillsHave"></div></div>
+          <div style="margin-bottom:12px"><div style="font-size:13px;color:var(--text2);margin-bottom:6px">Missing Skills</div><div class="skill-tags" id="skillsMiss"></div></div>
+          <div><div style="font-size:13px;color:var(--text2);margin-bottom:6px">Recommended Courses</div><div class="skill-tags" id="skillsRec"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i class="fa-solid fa-robot"></i> ATS Report</div>
+          <div id="atsReport"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-title"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Improvements</div>
+        <div id="improvementsList"></div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;gap:12px">
+        <button class="btn btn-primary2" onclick="saveAnalysis()"><i class="fa-solid fa-floppy-disk"></i> Save Analysis</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('analysisResults').style.display='none';document.getElementById('analyzeBtn').disabled=true;document.getElementById('fileInfo').style.display='none'"><i class="fa-solid fa-redo"></i> New Analysis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKILL GAP -->
+  <div class="section" id="sec-skillgap">
+    <h2 style="margin-bottom:20px;font-size:22px;"><i class="fa-solid fa-code-branch" style="color:var(--accent)"></i> Skill Gap Analyzer</h2>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-info-circle"></i> How it works</div>
+      <p style="font-size:14px;color:var(--text2);line-height:1.7">Upload your resume in the Resume Analyzer section. After analysis, your skill gap report will appear here automatically showing skills you have, skills you are missing for your target role, and recommended learning resources.</p>
+    </div>
+    <div id="skillGapFull">
+      <div class="card"><div style="text-align:center;padding:40px;color:var(--text2)"><i class="fa-solid fa-file-magnifying-glass" style="font-size:48px;opacity:0.3;display:block;margin-bottom:12px"></i>Analyze a resume first to see your skill gap report here.</div></div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div class="section" id="sec-analytics">
+    <h2 style="margin-bottom:20px;font-size:22px;"><i class="fa-solid fa-chart-line" style="color:var(--accent)"></i> Analytics</h2>
+    <div class="stats-grid" style="margin-bottom:24px">
+      <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-file-lines"></i></div><div><div class="stat-val" id="aTotal">0</div><div class="stat-label">Total Analyses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-star"></i></div><div><div class="stat-val" id="aBest">0</div><div class="stat-label">Best Score</div></div></div>
+      <div class="stat-card"><div class="stat-icon yellow"><i class="fa-solid fa-chart-bar"></i></div><div><div class="stat-val" id="aAvg">0</div><div class="stat-label">Average Score</div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-line"></i> Score History</div>
+      <div class="chart-wrap"><canvas id="scoreChart" height="80"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> All Analyses</div>
+      <div id="allAnalyses"><div style="color:var(--text2);font-size:14px">No data yet.</div></div>
+    </div>
+  </div>
+
+  <!-- BLOGS -->
+  <div class="section" id="sec-blogs">
+    <h2 style="margin-bottom:20px;font-size:22px;"><i class="fa-solid fa-newspaper" style="color:var(--accent)"></i> Blog</h2>
+    <div class="card" id="blogEditor">
+      <div class="card-title"><i class="fa-solid fa-pen"></i> Write a Post</div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px">
+        <input class="settings-input" type="text" id="blogTitle" placeholder="Blog title...">
+        <select class="settings-input" id="blogCategory">
+          <option>Career</option><option>Tech</option><option>Education</option><option>Python</option><option>AI/ML</option><option>General</option>
+        </select>
+      </div>
+      <textarea class="settings-input" id="blogContent" rows="5" placeholder="Write your blog content here..." style="resize:vertical;margin-bottom:12px"></textarea>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-primary2" onclick="publishBlog()"><i class="fa-solid fa-paper-plane"></i> Publish</button>
+        <button class="btn btn-secondary" id="blogAIBtn" onclick="generateBlogAI()"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate with AI</button>
+      </div>
+      <div id="blogErr" style="color:var(--red);font-size:13px;margin-top:8px;display:none"></div>
+    </div>
+    <div class="blog-grid" id="blogGrid"><div style="color:var(--text2)">Loading blogs...</div></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="section" id="sec-settings">
+    <h2 style="margin-bottom:20px;font-size:22px;"><i class="fa-solid fa-gear" style="color:var(--accent)"></i> Settings</h2>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-user"></i> Profile</div>
+      <div class="settings-group"><div class="settings-label">Full Name</div><input class="settings-input" type="text" id="settingName" placeholder="Your name"></div>
+      <div class="settings-group"><div class="settings-label">Email</div><input class="settings-input" type="email" id="settingEmail" disabled style="opacity:0.5"></div>
+      <button class="btn btn-primary2" onclick="saveProfile()"><i class="fa-solid fa-floppy-disk"></i> Save Profile</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-toggle-on"></i> Preferences</div>
+      <div class="toggle-row"><div class="toggle-info">ATS Analysis<small>Include ATS compatibility check</small></div><label class="toggle"><input type="checkbox" id="toggleAts" checked><span class="slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info">Skill Gap Report<small>Show skill gap after analysis</small></div><label class="toggle"><input type="checkbox" id="toggleSkill" checked><span class="slider"></span></label></div>
+      <div style="margin-top:16px"><button class="btn btn-primary2" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button></div>
+    </div>
+  </div>
+
+</main>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

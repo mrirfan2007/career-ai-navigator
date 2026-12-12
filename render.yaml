@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: career-ai-navigator
+    runtime: python
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0:0.0 --port $PORT
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DB_NAME
+        value: career_ai

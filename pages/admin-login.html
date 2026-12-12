@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login | Career AI</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#1e293b;border-radius:16px;padding:40px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.logo{text-align:center;margin-bottom:28px}
+.logo i{font-size:48px;color:#818cf8}
+h2{text-align:center;color:#f1f5f9;font-size:22px;margin-bottom:6px}
+.sub{text-align:center;color:#94a3b8;font-size:13px;margin-bottom:28px}
+label{display:block;color:#94a3b8;font-size:13px;margin-bottom:6px}
+input{width:100%;padding:12px 16px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#f1f5f9;font-size:14px;outline:none;margin-bottom:16px;transition:border 0.2s}
+input:focus{border-color:#818cf8}
+.btn{width:100%;padding:13px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s}
+.btn:hover{opacity:0.9}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+.error{background:#450a0a;color:#fca5a5;padding:12px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+.back{text-align:center;margin-top:20px;font-size:13px}
+.back a{color:#818cf8;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo"><i class="fa-solid fa-shield-halved"></i></div>
+  <h2>Admin Login</h2>
+  <p class="sub">Career AI Navigator — Admin Panel</p>
+  <div class="error" id="errMsg"></div>
+  <form id="adminForm">
+    <label>Email</label>
+    <input type="email" id="email" placeholder="admin@example.com" required>
+    <label>Password</label>
+    <input type="password" id="password" placeholder="••••••••" required>
+    <button type="submit" class="btn" id="loginBtn"><i class="fa-solid fa-right-to-bracket"></i> Login as Admin</button>
+  </form>
+  <div class="back"><a href="/login.html">← Back to main login</a></div>
+</div>
+<script>
+document.getElementById('adminForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const email=document.getElementById('email').value.trim();
+  const password=document.getElementById('password').value;
+  const btn=document.getElementById('loginBtn');
+  const err=document.getElementById('errMsg');
+  err.style.display='none';
+  btn.disabled=true; btn.textContent='Logging in...';
+  try {
+    const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password}),credentials:'include'});
+    const d=await res.json();
+    if (!res.ok){err.textContent=d.detail||'Login failed';err.style.display='block';btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Login as Admin';return;}
+    if (d.user.role!=='admin'&&d.user.role!=='moderator'){err.textContent='Admin access required.';err.style.display='block';btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Login as Admin';return;}
+    localStorage.setItem('token',d.token);localStorage.setItem('userName',d.user.name);localStorage.setItem('userEmail',d.user.email);localStorage.setItem('userId',d.user.id);localStorage.setItem('userRole',d.user.role);
+    window.location.href='/main.html';
+  } catch(ex){err.textContent='Network error.';err.style.display='block';btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Login as Admin';}
+});
+</script>
+</body>
+</html>

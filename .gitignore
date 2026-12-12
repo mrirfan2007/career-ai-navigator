@@ -1,0 +1,9 @@
+backend/.env
+backend/__pycache__/
+backend/**/__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+backend/firebase-service-account.json

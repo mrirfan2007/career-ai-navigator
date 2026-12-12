@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign Up | Career AI</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+<div class="theme-toggle" onclick="toggleTheme()"><i class="fa-solid fa-moon" id="themeIcon"></i></div>
+
+<div class="auth-wrapper">
+  <div class="auth-brand">
+    <div class="brand-content">
+      <div class="brand-logo"><i class="fa-solid fa-brain"></i></div>
+      <h1>Career AI Navigator</h1>
+      <p>Join thousands of professionals optimizing their resumes with AI-powered insights.</p>
+      <div class="features">
+        <div class="feature-item"><i class="fa-solid fa-check-circle"></i><span>Free AI Analysis</span></div>
+        <div class="feature-item"><i class="fa-solid fa-check-circle"></i><span>Instant Skill Gap Report</span></div>
+        <div class="feature-item"><i class="fa-solid fa-check-circle"></i><span>Personalized Roadmap</span></div>
+        <div class="feature-item"><i class="fa-solid fa-check-circle"></i><span>ATS Optimization</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-form-container">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h2>Create Account</h2>
+        <p class="subtitle">Start your career journey today</p>
+      </div>
+      <div class="alert" id="alertBox" style="display:none;">
+        <i class="fa-solid fa-circle-exclamation"></i><span id="alertMsg"></span>
+      </div>
+      <form id="signupForm">
+        <div class="input-group">
+          <i class="fa-solid fa-user"></i>
+          <input type="text" id="signupName" placeholder="Full name" required>
+        </div>
+        <div class="input-group">
+          <i class="fa-solid fa-envelope"></i>
+          <input type="email" id="signupEmail" placeholder="Email address" required>
+        </div>
+        <div class="input-group">
+          <i class="fa-solid fa-lock"></i>
+          <input type="password" id="signupPassword" placeholder="Password (min 6 chars)" required>
+          <button type="button" class="toggle-password" onclick="togglePwd('signupPassword',this)">
+            <i class="fa-solid fa-eye"></i>
+          </button>
+        </div>
+        <button type="submit" class="btn-primary" id="signupBtn">
+          <span>Create Account</span><i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+      <div class="divider"><span>or</span></div>
+      <div class="auth-footer">
+        <p>Already have an account? <a href="/login.html">Login</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+function showAlert(msg, type='error') {
+  const box = document.getElementById('alertBox');
+  box.className = 'alert alert-' + type;
+  document.getElementById('alertMsg').textContent = msg;
+  box.style.display = 'flex';
+  setTimeout(() => box.style.display = 'none', 5000);
+}
+function togglePwd(id, btn) {
+  const inp = document.getElementById(id);
+  const ico = btn.querySelector('i');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  ico.className = inp.type === 'text' ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+}
+document.getElementById('signupForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+  const btn = document.getElementById('signupBtn');
+  if (!name || !email || !password) { showAlert('All fields required'); return; }
+  if (password.length < 6) { showAlert('Password must be at least 6 characters'); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Creating...</span>';
+  try {
+    const res = await fetch(API + '/auth/signup', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({name, email, password}), credentials: 'include'
+    });
+    const data = await res.json();
+    if (!res.ok) { showAlert(data.detail || 'Signup failed'); btn.disabled=false; btn.innerHTML='<span>Create Account</span><i class="fa-solid fa-arrow-right"></i>'; return; }
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('userName', data.user.name);
+    localStorage.setItem('userEmail', data.user.email);
+    localStorage.setItem('userId', data.user.id);
+    localStorage.setItem('userRole', data.user.role);
+    showAlert('Account created! Redirecting...', 'success');
+    setTimeout(() => window.location.href = '/main.html', 900);
+  } catch(err) {
+    showAlert('Network error. Try again.');
+    btn.disabled=false; btn.innerHTML='<span>Create Account</span><i class="fa-solid fa-arrow-right"></i>';
+  }
+});
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  const isDark = document.body.classList.contains('dark');
+  document.getElementById('themeIcon').className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  localStorage.setItem('darkMode', isDark);
+}
+if (localStorage.getItem('darkMode') === 'true') {
+  document.body.classList.add('dark');
+  document.getElementById('themeIcon').className = 'fa-solid fa-sun';
+}
+</script>
+</body>
+</html>
