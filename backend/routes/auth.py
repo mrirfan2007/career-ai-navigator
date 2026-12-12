@@ -3,10 +3,10 @@ Auth routes - Login / Signup using Python bcrypt + JWT
 No Firebase, no JavaScript dependency
 """
 import os
-import bcrypt
 from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, status, Response, Cookie
 from jose import jwt, JWTError
+from passlib.context import CryptContext
 from database import get_db
 from models.user import UserCreate, UserLogin, UserDB
 
@@ -16,18 +16,20 @@ SECRET_KEY = os.getenv("SECRET_KEY", "career-ai-secret-change-in-production")
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 24 * 7  # 7 days
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
 
 class AuthService:
     """OOP encapsulation of auth business logic."""
 
     @staticmethod
     def hash_password(password: str) -> str:
-        return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+        return pwd_context.hash(password)
 
     @staticmethod
     def verify_password(plain: str, hashed: str) -> bool:
         try:
-            return bcrypt.checkpw(plain.encode(), hashed.encode())
+            return pwd_context.verify(plain, hashed)
         except Exception:
             return False
 

@@ -3,13 +3,14 @@ Run once to create admin user:
   python create_admin.py
 """
 import asyncio
-import bcrypt
+from passlib.context import CryptContext
 from datetime import datetime
 from motor.motor_asyncio import AsyncIOMotorClient
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 async def main():
     client = AsyncIOMotorClient(os.getenv("MONGO_URI"))
@@ -20,7 +21,7 @@ async def main():
     if existing:
         print(f"Admin already exists: {email}")
         return
-    hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    hashed = pwd_context.hash(password)
     await db["users"].insert_one({
         "name": "Admin", "email": email, "password": hashed,
         "role": "admin", "profileImage": "", "suspended": False,
