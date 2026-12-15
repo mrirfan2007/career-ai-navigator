@@ -89,7 +89,7 @@ Return ONLY this exact JSON structure:
 
         if resp.status_code == 429:
             raise HTTPException(status_code=429, detail="AI rate limit. Try again in a moment.")
-        if not resp.ok:
+        if not resp.is_success:
             raise HTTPException(status_code=502, detail=f"Gemini error {resp.status_code}: {resp.text[:300]}")
 
         resp_data = resp.json()
@@ -177,7 +177,7 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
                 json={"contents": [{"parts": [{"text": prompt}]}],
                       "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1500}},
             )
-        if not resp.ok:
+        if not resp.is_success:
             raise HTTPException(status_code=502, detail=f"AI service error {resp.status_code}")
         content = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
         return {"success": True, "content": content}
