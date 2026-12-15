@@ -1,12 +1,13 @@
 """
-Auth routes - Login / Signup using Python bcrypt + JWT
+Auth routes - Login / Signup using Python argon2 + JWT
 No Firebase, no JavaScript dependency
 """
 import os
 from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, status, Response, Cookie
 from jose import jwt, JWTError
-from passlib.context import CryptContext
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError, VerificationError
 from database import get_db
 from models.user import UserCreate, UserLogin, UserDB
 
@@ -16,7 +17,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "career-ai-secret-change-in-production")
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 24 * 7  # 7 days
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+_ph = PasswordHasher()
 
 
 class AuthService:
@@ -24,13 +25,13 @@ class AuthService:
 
     @staticmethod
     def hash_password(password: str) -> str:
-        return pwd_context.hash(password)
+        return _ph.hash(password)
 
     @staticmethod
     def verify_password(plain: str, hashed: str) -> bool:
         try:
-            return pwd_context.verify(plain, hashed)
-        except Exception:
+            return _ph.verify(hashed, plain)
+        except (VerifyMismatchError, VerificationError, Exception):
             return False
 
     @staticmethod
