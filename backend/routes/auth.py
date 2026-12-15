@@ -71,8 +71,9 @@ async def signup(data: UserCreate, response: Response):
     user_id = str(result.inserted_id)
 
     token = auth_service.create_token(user_id, data.email, "user")
+    is_prod = os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL")
     response.set_cookie("token", token, httponly=True, samesite="lax",
-                        max_age=60 * 60 * 24 * 7, secure=False)
+                        max_age=60 * 60 * 24 * 7, secure=bool(is_prod))
 
     return {"msg": "Account created", "user": {"id": user_id, "name": data.name,
                                                 "email": data.email, "role": "user"}, "token": token}
@@ -97,8 +98,9 @@ async def login(data: UserLogin, response: Response):
                                  {"$set": {"lastLogin": datetime.utcnow()},
                                   "$inc": {"loginCount": 1}})
 
+    is_prod = os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL")
     response.set_cookie("token", token, httponly=True, samesite="lax",
-                        max_age=60 * 60 * 24 * 7, secure=False)
+                        max_age=60 * 60 * 24 * 7, secure=bool(is_prod))
 
     return {"msg": "Login successful", "user": {"id": user_id, "name": user["name"],
                                                  "email": user["email"], "role": user.get("role", "user")},

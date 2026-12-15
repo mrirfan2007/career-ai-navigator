@@ -9,7 +9,7 @@ function authHeaders() { return {'Content-Type':'application/json','Authorizatio
 
 async function apiFetch(path, opts={}) {
   const res = await fetch(API+path, {
-    headers: authHeaders(), credentials: 'include', ...opts,
+    credentials: 'include', ...opts,
     headers: {...authHeaders(), ...(opts.headers||{})}
   });
   if (res.status === 401) { logout(); return null; }
