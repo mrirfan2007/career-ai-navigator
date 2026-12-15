@@ -57,18 +57,27 @@ class GeminiAnalyzer:
 
     def _build_prompt(self, parser: ResumeParser, role: str, industry: str, exp: str) -> str:
         detected = ", ".join(parser.extract_skills()) or "none detected"
-        return f"""You are a resume analyst. Analyze the resume and return ONLY valid JSON, no markdown, no explanation, no code blocks.
+        return f"""You are an expert resume analyst. Carefully read the resume below and analyze it thoroughly. Return ONLY a valid JSON object with no markdown, no code blocks, no explanation.
 
 TARGET ROLE: {role}
 INDUSTRY: {industry}
-EXPERIENCE: {exp}
-DETECTED SKILLS: {detected}
+EXPERIENCE LEVEL: {exp}
 
-RESUME:
+RESUME TEXT:
 {parser.cleaned}
 
-Return ONLY this exact JSON structure:
-{{"overall_score":75,"confidence":0.8,"score_breakdown":[{{"category":"Content Quality","score":70,"max":100}},{{"category":"ATS Compatibility","score":65,"max":100}},{{"category":"Formatting & Structure","score":80,"max":100}},{{"category":"Impact & Achievements","score":60,"max":100}},{{"category":"Keyword Optimization","score":70,"max":100}},{{"category":"Readability","score":75,"max":100}}],"top_issues":[{{"title":"Missing quantified achievements","severity":"High","detail":"Add numbers and metrics to your experience","fix_time":"30 mins"}}],"improvements":{{"formatting":["Use consistent bullet points"],"content":["Add more project details"],"skills":["Add relevant certifications"],"keywords":["Include more industry keywords"]}},"ats_report":{{"keywords_present":["python","sql"],"keywords_missing":["kubernetes","terraform"],"keyword_coverage_pct":60,"advice":"Add more role-specific keywords"}},"skill_gap":{{"have":["python","sql","git"],"missing":["kubernetes","terraform"],"recommended_courses":["Docker Mastery","Kubernetes for Developers"]}},"rewrites":{{"bullets":[{{"original":"Worked on backend","improved":"Developed FastAPI backend serving 10k+ daily requests"}}],"summary_rewrite":"Results-driven Python developer with 3 years experience"}},"summary":"Good resume with room for improvement in quantified achievements and keyword optimization"}}"""
+Analyze the actual resume content above and return a JSON object with these exact keys:
+- overall_score: integer 0-100 based on actual resume quality
+- confidence: float 0-1
+- score_breakdown: array of 6 objects with category and score based on ACTUAL resume content
+- top_issues: array of real issues found in THIS resume
+- improvements: object with formatting, content, skills, keywords arrays based on THIS resume
+- ats_report: object with keywords_present (actual skills found), keywords_missing (skills needed for the target role but not in resume), keyword_coverage_pct, advice
+- skill_gap: object with have (actual skills in resume), missing (skills needed for target role not in resume), recommended_courses
+- rewrites: object with bullets array and summary_rewrite based on ACTUAL resume content
+- summary: one sentence summary of THIS resume
+
+The score_breakdown categories must be: Content Quality, ATS Compatibility, Formatting & Structure, Impact & Achievements, Keyword Optimization, Readability"""
 
     async def analyze(self, parser: ResumeParser, role: str, industry: str, exp: str) -> dict:
         prompt = self._build_prompt(parser, role, industry, exp)
@@ -80,9 +89,8 @@ Return ONLY this exact JSON structure:
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {
-                        "temperature": 0.1,
-                        "maxOutputTokens": 3000,
-                        "responseMimeType": "application/json"
+                        "temperature": 0.2,
+                        "maxOutputTokens": 4000
                     }
                 },
             )
