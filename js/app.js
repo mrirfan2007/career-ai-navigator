@@ -187,8 +187,6 @@ async function analyzeResume() {
     document.getElementById('analysisResults').style.display='block';
     document.getElementById('analysisResults').scrollIntoView({behavior:'smooth'});
     updateSkillGapSection(d.result);
-    // Auto-save analysis
-    autoSaveAnalysis(d.result);
   } catch(err) { alert('Error: '+err.message); }
   btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-wand-magic-sparkles"></i> Analyze with AI';
 }
@@ -250,6 +248,8 @@ function updateSkillGapSection(r) {
 
 async function saveAnalysis() {
   if (!currentAnalysis) return;
+  const btn = document.querySelector('[onclick="saveAnalysis()"]');
+  if (btn) { btn.disabled=true; btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving...'; }
   const res = await apiFetch('/analysis',{
     method:'POST',
     body: JSON.stringify({
@@ -259,22 +259,14 @@ async function saveAnalysis() {
       expLevel:document.getElementById('expLevel').value
     })
   });
-  if (res&&res.ok) { alert('Analysis saved!'); loadStats(); loadRecentAnalyses(); }
-  else alert('Save failed');
-}
-
-async function autoSaveAnalysis(result) {
-  await apiFetch('/analysis',{
-    method:'POST',
-    body: JSON.stringify({
-      resumeText, result,
-      targetRole:document.getElementById('targetRole').value||'General',
-      targetIndustry:document.getElementById('targetIndustry').value||'General',
-      expLevel:document.getElementById('expLevel').value
-    })
-  });
-  loadStats();
-  loadRecentAnalyses();
+  if (btn) { btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Analysis'; }
+  if (res&&res.ok) {
+    alert('Analysis saved! Check Analytics section to see your progress.');
+    loadStats();
+    loadRecentAnalyses();
+  } else {
+    alert('Save failed. Please try again.');
+  }
 }
 
 // ---- ANALYTICS ----
@@ -305,18 +297,20 @@ async function loadBlogs() {
   const res = await apiFetch('/blogs');
   if (!res) return;
   const d = await res.json();
+  _blogsCache = d.blogs || [];
   const grid = document.getElementById('blogGrid');
-  if (!d.blogs||!d.blogs.length) { grid.innerHTML='<div style="color:var(--text2)">No blogs yet. Be the first to write one!</div>'; return; }
-  grid.innerHTML = d.blogs.map(b=>`
-    <div class="blog-card">
+  if (!_blogsCache.length) { grid.innerHTML='<div style="color:var(--text2)">No blogs yet. Be the first to write one!</div>'; return; }
+  grid.innerHTML = _blogsCache.map(b=>`
+    <div class="blog-card" onclick="openBlog('${b._id}')" style="cursor:pointer">
       <div class="blog-cat">${b.category||'General'}</div>
       <div class="blog-title">${b.title}</div>
       <div class="blog-excerpt">${b.content.substring(0,120)}...</div>
       <div class="blog-footer">
         <span><i class="fa-solid fa-user"></i> ${b.authorName}</span>
         <div style="display:flex;gap:10px;align-items:center">
-          <span style="cursor:pointer" onclick="likeBlog('${b._id}',this)"><i class="fa-solid fa-heart" style="color:var(--red)"></i> ${b.likes?.length||0}</span>
-          ${b.authorId===localStorage.getItem('userId')?`<span style="cursor:pointer;color:var(--red)" onclick="deleteBlog('${b._id}')"><i class="fa-solid fa-trash"></i></span>`:''}
+          <span style="cursor:pointer" onclick="event.stopPropagation();likeBlog('${b._id}',this)"><i class="fa-solid fa-heart" style="color:var(--red)"></i> ${b.likes?.length||0}</span>
+          ${b.authorId===localStorage.getItem('userId')?`<span style="cursor:pointer;color:var(--red)" onclick="event.stopPropagation();deleteBlog('${b._id}')"><i class="fa-solid fa-trash"></i></span>`:''}
+          <span style="color:var(--accent);font-size:12px"><i class="fa-solid fa-book-open"></i> Read</span>
         </div>
       </div>
     </div>`).join('');
@@ -371,4 +365,21 @@ async function saveSettings() {
   const settings={ats:document.getElementById('toggleAts').checked, skillGap:document.getElementById('toggleSkill').checked};
   const res=await apiFetch('/user/settings',{method:'PUT',body:JSON.stringify(settings)});
   if (res&&res.ok) alert('Settings saved!');
+}
+
+// ---- BLOG MODAL ----
+let _blogsCache = [];
+
+function openBlog(id) {
+  const b = _blogsCache.find(x => x._id === id);
+  if (!b) return;
+  document.getElementById('blogModalTitle').textContent = b.title;
+  document.getElementById('blogModalCat').textContent = b.category || 'General';
+  document.getElementById('blogModalAuthor').textContent = b.authorName;
+  document.getElementById('blogModalBody').textContent = b.content;
+  document.getElementById('blogModal').style.display = 'flex';
+}
+
+function closeBlogModal() {
+  document.getElementById('blogModal').style.display = 'none';
 }
