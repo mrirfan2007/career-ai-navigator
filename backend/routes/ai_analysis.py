@@ -16,9 +16,9 @@ router = APIRouter()
 
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
-    "gemini-3.6-flash",
-    "gemini-3.8-flash",
     "gemini-flash-latest",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
 ]
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 
@@ -92,7 +92,7 @@ The score_breakdown categories must be: Content Quality, ATS Compatibility, Form
 
         for model in GEMINI_MODELS:
             try:
-                async with httpx.AsyncClient(timeout=60) as client:
+                async with httpx.AsyncClient(timeout=12) as client:
                     resp = await client.post(
                         f"{GEMINI_BASE}{model}:generateContent?key={api_key}",
                         json={"contents": [{"parts": [{"text": prompt}]}],
