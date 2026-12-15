@@ -14,7 +14,13 @@ from middleware.auth import verify_token
 
 router = APIRouter()
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+GEMINI_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+]
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 
 class ResumeAnalysisRequest(BaseModel):
@@ -82,34 +88,46 @@ The score_breakdown categories must be: Content Quality, ATS Compatibility, Form
     async def analyze(self, parser: ResumeParser, role: str, industry: str, exp: str) -> dict:
         prompt = self._build_prompt(parser, role, industry, exp)
         api_key = self.api_key
+        last_error = "No models available"
 
-        async with httpx.AsyncClient(timeout=90) as client:
-            resp = await client.post(
-                f"{GEMINI_URL}?key={api_key}",
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "temperature": 0.2,
-                        "maxOutputTokens": 4000
-                    }
-                },
-            )
+        for model in GEMINI_MODELS:
+            try:
+                async with httpx.AsyncClient(timeout=60) as client:
+                    resp = await client.post(
+                        f"{GEMINI_BASE}{model}:generateContent?key={api_key}",
+                        json={
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4000}
+                        },
+                    )
+                if resp.status_code == 503:
+                    last_error = f"{model} unavailable (503)"
+                    continue
+                if resp.status_code == 429:
+                    last_error = f"{model} rate limited (429)"
+                    continue
+                if not resp.is_success:
+                    last_error = f"{model} error {resp.status_code}: {resp.text[:100]}"
+                    continue
 
-        if resp.status_code == 429:
-            raise HTTPException(status_code=429, detail="AI rate limit. Try again in a moment.")
-        if not resp.is_success:
-            raise HTTPException(status_code=502, detail=f"Gemini error {resp.status_code}: {resp.text[:300]}")
+                raw = ""
+                parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                for part in parts:
+                    if "text" in part and part["text"].strip():
+                        raw = part["text"].strip()
+                        break
 
-        raw = ""
-        parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        for part in parts:
-            if "text" in part and part["text"].strip():
-                raw = part["text"].strip()
-                break
+                if not raw:
+                    last_error = f"{model} returned empty"
+                    continue
 
-        if not raw:
-            raise HTTPException(status_code=502, detail="Gemini returned empty response")
-        return self._parse(raw)
+                return self._parse(raw)
+
+            except Exception as e:
+                last_error = f"{model} exception: {str(e)[:80]}"
+                continue
+
+        raise HTTPException(status_code=503, detail=f"All Gemini models unavailable. Last error: {last_error}")
 
     @staticmethod
     def _parse(raw: str) -> dict:
@@ -169,15 +187,22 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
 
     try:
         async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(
-                f"{GEMINI_URL}?key={api_key}",
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1500}},
-            )
-        if not resp.is_success:
-            raise HTTPException(status_code=502, detail=f"AI service error {resp.status_code}")
-        content = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-        return {"success": True, "content": content}
+            last_err = "no models"
+            for model in GEMINI_MODELS:
+                resp = await client.post(
+                    f"{GEMINI_BASE}{model}:generateContent?key={api_key}",
+                    json={"contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1500}},
+                )
+                if resp.status_code in (503, 429):
+                    last_err = f"{model} {resp.status_code}"
+                    continue
+                if not resp.is_success:
+                    last_err = f"{model} {resp.status_code}"
+                    continue
+                content = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                return {"success": True, "content": content}
+            raise HTTPException(status_code=503, detail=f"All models unavailable: {last_err}")
     except HTTPException:
         raise
     except Exception as e:
