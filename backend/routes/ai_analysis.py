@@ -15,7 +15,7 @@ from middleware.auth import verify_token
 router = APIRouter()
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama3-70b-8192"
+GROQ_MODEL = "llama-3.1-8b-instant"
 
 
 class ResumeAnalysisRequest(BaseModel):
