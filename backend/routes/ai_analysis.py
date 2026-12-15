@@ -95,18 +95,39 @@ Return ONLY this JSON (no markdown, no explanation):
     async def analyze(self, parser: ResumeParser, role: str,
                       industry: str, exp: str) -> dict:
         prompt = self._build_prompt(parser, role, industry, exp)
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(
                 f"{GEMINI_URL}?key={self.api_key}",
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4000}},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": 0.3,
+                        "maxOutputTokens": 4000,
+                        "thinkingConfig": {"thinkingBudget": 0}
+                    }
+                },
             )
         if resp.status_code == 429:
             raise HTTPException(status_code=429, detail="AI rate limit. Try again later.")
         if not resp.ok:
-            raise HTTPException(status_code=500, detail=f"AI service error ({resp.status_code})")
+            raise HTTPException(status_code=500, detail=f"AI service error ({resp.status_code}): {resp.text[:200]}")
 
-        raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        resp_json = resp.json()
+        candidates = resp_json.get("candidates", [])
+        if not candidates:
+            raise HTTPException(status_code=500, detail="AI returned no candidates")
+
+        parts = candidates[0].get("content", {}).get("parts", [])
+        # Skip thinking parts, get text part
+        raw = ""
+        for part in parts:
+            if "text" in part:
+                raw = part["text"]
+                break
+
+        if not raw:
+            raise HTTPException(status_code=500, detail="AI returned empty response")
+
         return self._parse(raw)
 
     @staticmethod
