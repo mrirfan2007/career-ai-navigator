@@ -72,12 +72,32 @@ function showSection(id) {
 }
 
 function toggleSidebar() {
-  document.getElementById('sidebar').classList.toggle('mobile-open');
+  const sb = document.getElementById('sidebar');
+  const mc = document.getElementById('mainContent');
+  sb.classList.toggle('collapsed');
+  mc.classList.toggle('expanded');
 }
 function toggleMenu() { document.getElementById('profileMenu').classList.toggle('open'); document.getElementById('notifyBox').classList.remove('open'); }
 function toggleNotify() { document.getElementById('notifyBox').classList.toggle('open'); document.getElementById('profileMenu').classList.remove('open'); }
 function clearNotify() { document.getElementById('notifyList').innerHTML='<div class="notify-empty">No notifications yet</div>'; document.getElementById('notifyBadge').style.display='none'; }
 document.addEventListener('click', function(e){ if(!e.target.closest('.profile-menu')&&!e.target.closest('.notify-wrapper')){ document.getElementById('profileMenu').classList.remove('open'); document.getElementById('notifyBox').classList.remove('open'); } });
+
+// ---- SEARCH ----
+document.getElementById('searchInput').addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  if (!q) return;
+  const map = {
+    'dashboard':'dashboard','resume':'analyzer','analyze':'analyzer','analyzer':'analyzer',
+    'skill':'skillgap','gap':'skillgap','analytics':'analytics','chart':'analytics',
+    'blog':'blogs','write':'blogs','settings':'settings','profile':'settings'
+  };
+  for (const [key, section] of Object.entries(map)) {
+    if (q.includes(key)) { showSection(section); this.value=''; return; }
+  }
+});
+document.getElementById('searchInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') this.value = '';
+});
 
 // ---- STATS ----
 async function loadStats() {

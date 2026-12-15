@@ -224,3 +224,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .search-wrap input { width: 150px; }
 }
+
+/* Desktop sidebar collapse */
+.sidebar.collapsed { transform: translateX(-100%); }
+.main-content.expanded { margin-left: 0; }
