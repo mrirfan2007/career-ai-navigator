@@ -187,6 +187,8 @@ async function analyzeResume() {
     document.getElementById('analysisResults').style.display='block';
     document.getElementById('analysisResults').scrollIntoView({behavior:'smooth'});
     updateSkillGapSection(d.result);
+    // Auto-save analysis
+    autoSaveAnalysis(d.result);
   } catch(err) { alert('Error: '+err.message); }
   btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-wand-magic-sparkles"></i> Analyze with AI';
 }
@@ -259,6 +261,20 @@ async function saveAnalysis() {
   });
   if (res&&res.ok) { alert('Analysis saved!'); loadStats(); loadRecentAnalyses(); }
   else alert('Save failed');
+}
+
+async function autoSaveAnalysis(result) {
+  await apiFetch('/analysis',{
+    method:'POST',
+    body: JSON.stringify({
+      resumeText, result,
+      targetRole:document.getElementById('targetRole').value||'General',
+      targetIndustry:document.getElementById('targetIndustry').value||'General',
+      expLevel:document.getElementById('expLevel').value
+    })
+  });
+  loadStats();
+  loadRecentAnalyses();
 }
 
 // ---- ANALYTICS ----
