@@ -22,6 +22,9 @@ GEMINI_MODELS = [
 ]
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 
+APINEX_URL = "https://apinex.bond/v1/chat/completions"
+APINEX_MODEL = "free/gemini-3.8-flash"
+
 
 class ResumeAnalysisRequest(BaseModel):
     resumeText: str
@@ -87,47 +90,30 @@ The score_breakdown categories must be: Content Quality, ATS Compatibility, Form
 
     async def analyze(self, parser: ResumeParser, role: str, industry: str, exp: str) -> dict:
         prompt = self._build_prompt(parser, role, industry, exp)
-        api_key = self.api_key
-        last_error = "No models available"
+        api_key = os.getenv("APINEX_KEY", "").strip()
 
-        for model in GEMINI_MODELS:
-            try:
-                async with httpx.AsyncClient(timeout=60) as client:
-                    resp = await client.post(
-                        f"{GEMINI_BASE}{model}:generateContent?key={api_key}",
-                        json={
-                            "contents": [{"parts": [{"text": prompt}]}],
-                            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4000}
-                        },
-                    )
-                if resp.status_code == 503:
-                    last_error = f"{model} unavailable (503)"
-                    continue
-                if resp.status_code == 429:
-                    last_error = f"{model} rate limited (429)"
-                    continue
-                if not resp.is_success:
-                    last_error = f"{model} error {resp.status_code}: {resp.text[:100]}"
-                    continue
+        async with httpx.AsyncClient(timeout=60) as client:
+            resp = await client.post(
+                APINEX_URL,
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={
+                    "model": APINEX_MODEL,
+                    "messages": [
+                        {"role": "system", "content": "You are an expert resume analyst. Always respond with valid JSON only, no markdown, no code blocks."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": 0.2,
+                    "max_tokens": 4000
+                },
+            )
 
-                raw = ""
-                parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                for part in parts:
-                    if "text" in part and part["text"].strip():
-                        raw = part["text"].strip()
-                        break
+        if not resp.is_success:
+            raise HTTPException(status_code=502, detail=f"AI error {resp.status_code}: {resp.text[:200]}")
 
-                if not raw:
-                    last_error = f"{model} returned empty"
-                    continue
-
-                return self._parse(raw)
-
-            except Exception as e:
-                last_error = f"{model} exception: {str(e)[:80]}"
-                continue
-
-        raise HTTPException(status_code=503, detail=f"All Gemini models unavailable. Last error: {last_error}")
+        raw = resp.json()["choices"][0]["message"]["content"].strip()
+        if not raw:
+            raise HTTPException(status_code=502, detail="AI returned empty response")
+        return self._parse(raw)
 
     @staticmethod
     def _parse(raw: str) -> dict:
@@ -154,9 +140,9 @@ async def analyze_resume(req: ResumeAnalysisRequest, current_user: dict = Depend
     if len(req.resumeText.strip()) < 50:
         raise HTTPException(status_code=400, detail="Resume text too short (min 50 chars)")
 
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    api_key = os.getenv("APINEX_KEY", "").strip()
     if not api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set on server")
+        raise HTTPException(status_code=500, detail="APINEX_KEY not set on server")
 
     try:
         parser = ResumeParser(req.resumeText)
@@ -177,9 +163,9 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
     if not title:
         raise HTTPException(status_code=400, detail="Title required")
 
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set on server")
+    apinex_key = os.getenv("APINEX_KEY", "").strip()
+    if not apinex_key:
+        raise HTTPException(status_code=500, detail="APINEX_KEY not set on server")
 
     prompt = (f"Write a professional blog post titled: \"{title}\"\n"
               f"Category: {category}\n"
@@ -187,22 +173,17 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
 
     try:
         async with httpx.AsyncClient(timeout=30) as client:
-            last_err = "no models"
-            for model in GEMINI_MODELS:
-                resp = await client.post(
-                    f"{GEMINI_BASE}{model}:generateContent?key={api_key}",
-                    json={"contents": [{"parts": [{"text": prompt}]}],
-                          "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1500}},
-                )
-                if resp.status_code in (503, 429):
-                    last_err = f"{model} {resp.status_code}"
-                    continue
-                if not resp.is_success:
-                    last_err = f"{model} {resp.status_code}"
-                    continue
-                content = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                return {"success": True, "content": content}
-            raise HTTPException(status_code=503, detail=f"All models unavailable: {last_err}")
+            resp = await client.post(
+                APINEX_URL,
+                headers={"Authorization": f"Bearer {apinex_key}", "Content-Type": "application/json"},
+                json={"model": APINEX_MODEL,
+                      "messages": [{"role": "user", "content": prompt}],
+                      "temperature": 0.7, "max_tokens": 1500},
+            )
+        if not resp.is_success:
+            raise HTTPException(status_code=502, detail=f"AI error {resp.status_code}")
+        content = resp.json()["choices"][0]["message"]["content"]
+        return {"success": True, "content": content}
     except HTTPException:
         raise
     except Exception as e:
