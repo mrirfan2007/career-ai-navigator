@@ -14,7 +14,7 @@ from middleware.auth import verify_token
 
 router = APIRouter()
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 
 
 class ResumeAnalysisRequest(BaseModel):
@@ -74,7 +74,7 @@ Return ONLY this exact JSON structure:
         prompt = self._build_prompt(parser, role, industry, exp)
         api_key = self.api_key
 
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=90) as client:
             resp = await client.post(
                 f"{GEMINI_URL}?key={api_key}",
                 json={
