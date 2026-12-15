@@ -1,5 +1,5 @@
 """
-AI Analysis route - Resume parsing & skill-gap using Gemini
+AI Analysis route - Resume parsing & skill-gap using Groq (Llama 3.3 70B)
 Python NLP + OOP based resume analyzer
 """
 import os
@@ -14,7 +14,8 @@ from middleware.auth import verify_token
 
 router = APIRouter()
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = "llama-3.3-70b-versatile"
 
 
 class ResumeAnalysisRequest(BaseModel):
@@ -49,8 +50,8 @@ class ResumeParser:
         return len(self.cleaned.split())
 
 
-class GeminiAnalyzer:
-    """Calls Gemini API and parses structured JSON response."""
+class GroqAnalyzer:
+    """Calls Groq API (Llama 3.3 70B) and parses structured JSON response."""
 
     def __init__(self, api_key: str):
         self.api_key = api_key
@@ -72,59 +73,49 @@ Return ONLY this exact JSON structure:
 
     async def analyze(self, parser: ResumeParser, role: str, industry: str, exp: str) -> dict:
         prompt = self._build_prompt(parser, role, industry, exp)
-        api_key = self.api_key
 
-        async with httpx.AsyncClient(timeout=90) as client:
+        async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(
-                f"{GEMINI_URL}?key={api_key}",
+                GROQ_URL,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json"
+                },
                 json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "temperature": 0.1,
-                        "maxOutputTokens": 3000,
-                        "responseMimeType": "application/json"
-                    }
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {"role": "system", "content": "You are a professional resume analyst. Always respond with valid JSON only, no markdown."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 3000,
+                    "response_format": {"type": "json_object"}
                 },
             )
 
         if resp.status_code == 429:
             raise HTTPException(status_code=429, detail="AI rate limit. Try again in a moment.")
         if not resp.is_success:
-            raise HTTPException(status_code=502, detail=f"Gemini error {resp.status_code}: {resp.text[:300]}")
+            raise HTTPException(status_code=502, detail=f"Groq error {resp.status_code}: {resp.text[:300]}")
 
-        resp_data = resp.json()
-        candidates = resp_data.get("candidates", [])
-        if not candidates:
-            raise HTTPException(status_code=502, detail="Gemini returned no candidates")
-
-        # Extract text from any part (skip thinking parts)
-        raw = ""
-        parts = candidates[0].get("content", {}).get("parts", [])
-        for part in parts:
-            if "text" in part and part["text"].strip():
-                raw = part["text"].strip()
-                break
-
+        raw = resp.json()["choices"][0]["message"]["content"].strip()
         if not raw:
-            raise HTTPException(status_code=502, detail="Gemini returned empty text")
+            raise HTTPException(status_code=502, detail="Groq returned empty response")
 
         return self._parse(raw)
 
     @staticmethod
     def _parse(raw: str) -> dict:
         """Robust JSON extraction."""
-        # Try direct parse
         try:
             return json.loads(raw)
         except Exception:
             pass
-        # Strip markdown code blocks
         cleaned = raw.replace("```json", "").replace("```", "").strip()
         try:
             return json.loads(cleaned)
         except Exception:
             pass
-        # Find first { to last }
         try:
             start = raw.index("{")
             end = raw.rindex("}") + 1
@@ -139,13 +130,13 @@ async def analyze_resume(req: ResumeAnalysisRequest, current_user: dict = Depend
     if len(req.resumeText.strip()) < 50:
         raise HTTPException(status_code=400, detail="Resume text too short (min 50 chars)")
 
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set on server")
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not set on server")
 
     try:
         parser = ResumeParser(req.resumeText)
-        analyzer = GeminiAnalyzer(api_key)
+        analyzer = GroqAnalyzer(api_key)
         result = await analyzer.analyze(parser, req.targetRole, req.targetIndustry, req.expLevel)
         return {"success": True, "result": result}
     except HTTPException:
@@ -162,9 +153,9 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
     if not title:
         raise HTTPException(status_code=400, detail="Title required")
 
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set on server")
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not set on server")
 
     prompt = (f"Write a professional blog post titled: \"{title}\"\n"
               f"Category: {category}\n"
@@ -173,13 +164,23 @@ async def generate_blog(data: dict, current_user: dict = Depends(verify_token)):
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
-                f"{GEMINI_URL}?key={api_key}",
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1500}},
+                GROQ_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": 0.7,
+                    "max_tokens": 1500
+                },
             )
         if not resp.is_success:
             raise HTTPException(status_code=502, detail=f"AI service error {resp.status_code}")
-        content = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        content = resp.json()["choices"][0]["message"]["content"]
         return {"success": True, "content": content}
     except HTTPException:
         raise
